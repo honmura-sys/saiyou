@@ -1,0 +1,268 @@
+<title>備後の採用と認知の地図</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDGothic:wght@400;700&family=BIZ+UDPGothic:wght@400;700&display=swap">
+<style>
+/* レイアウト：1本の縦の読み物。核心の「流れ図」だけ横に広げる。色はチラシと同じ藍・生成り・橙 */
+:root{
+  --bg:#F6F3EC; --surface:#FFFFFF; --ink:#1E3A4C; --sub:#5B6E7A; --line:#D9D3C7;
+  --accent:#E07B2E; --accent-soft:#FBE9DA; --indigo-soft:#E3E9EE;
+  --ev-act:#2F6B4F; --ev-act-bg:#E2EFE7; --ev-ans:#1E5A8C; --ev-ans-bg:#E1ECF5; --ev-pub:#7A5A12; --ev-pub-bg:#F4ECD6; --ev-read:#6B5B7A; --ev-read-bg:#ECE7F1;
+  --font-body:"BIZ UDPGothic","BIZ UDGothic","Hiragino Sans","Yu Gothic",sans-serif;
+  --font-head:"BIZ UDGothic","BIZ UDPGothic","Hiragino Sans","Yu Gothic",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141C22; --surface:#1C262E; --ink:#E6ECEF; --sub:#9DAEB8; --line:#33424D;
+  --accent:#F0924A; --accent-soft:#3A2A1E; --indigo-soft:#22313B;
+  --ev-act:#8FD1AE; --ev-act-bg:#1E3329; --ev-ans:#9CC6EA; --ev-ans-bg:#1B2C3B; --ev-pub:#E3C474; --ev-pub-bg:#352C17; --ev-read:#C9B8DA; --ev-read-bg:#2C2635;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141C22; --surface:#1C262E; --ink:#E6ECEF; --sub:#9DAEB8; --line:#33424D;
+  --accent:#F0924A; --accent-soft:#3A2A1E; --indigo-soft:#22313B;
+  --ev-act:#8FD1AE; --ev-act-bg:#1E3329; --ev-ans:#9CC6EA; --ev-ans-bg:#1B2C3B; --ev-pub:#E3C474; --ev-pub-bg:#352C17; --ev-read:#C9B8DA; --ev-read-bg:#2C2635;
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.8;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.wrap{max-width:880px;margin:0 auto}
+h1,h2,h3{font-family:var(--font-head);text-wrap:balance;line-height:1.4;margin:0}
+h1{font-size:clamp(1.6rem,4.6vw,2.3rem)}
+h2{font-size:1.35rem}
+h3{font-size:1.05rem}
+p{margin:0}
+.eyebrow{font-size:.8rem;letter-spacing:.08em;color:var(--sub);font-weight:700}
+header{padding-block:40px 24px;display:grid;gap:14px;border-bottom:2px solid var(--ink)}
+.question{font-size:1.05rem;color:var(--sub)}
+.question b{color:var(--ink)}
+.answer{background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--accent);padding:18px 20px;display:grid;gap:8px}
+.answer .big{font-family:var(--font-head);font-size:1.25rem;font-weight:700}
+section{padding-block:36px 8px;display:grid;gap:16px}
+.lead{color:var(--sub);max-width:65ch}
+.points{display:grid;gap:12px}
+.point{display:grid;grid-template-columns:2.2rem 1fr;gap:12px;align-items:start;background:var(--surface);border:1px solid var(--line);padding:16px}
+.point .no{font-family:var(--font-head);font-weight:700;font-size:1.3rem;color:var(--accent);line-height:1.2}
+.point > div{min-width:0;display:grid;gap:6px}
+.ev{display:inline-block;font-size:.72rem;font-weight:700;letter-spacing:.04em;padding:1px 8px;border-radius:3px;white-space:nowrap;vertical-align:1px}
+.ev.act{color:var(--ev-act);background:var(--ev-act-bg)}
+.ev.ans{color:var(--ev-ans);background:var(--ev-ans-bg)}
+.ev.pub{color:var(--ev-pub);background:var(--ev-pub-bg)}
+.ev.read{color:var(--ev-read);background:var(--ev-read-bg)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:.85rem;color:var(--sub)}
+.small{font-size:.88rem;color:var(--sub)}
+/* 流れ図 */
+.flow-scroll{overflow-x:auto;border:1px solid var(--line);background:var(--surface)}
+.flow{min-width:820px;display:grid;grid-template-columns:7.5rem repeat(6,1fr);font-size:.86rem;line-height:1.6}
+.flow > div{padding:10px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);min-width:0}
+.flow .h{font-family:var(--font-head);font-weight:700;background:var(--indigo-soft);font-size:.9rem}
+.flow .h small{display:block;font-weight:400;color:var(--sub);font-size:.75rem}
+.flow .rowh{font-family:var(--font-head);font-weight:700;background:var(--indigo-soft)}
+.flow .stop{background:var(--accent-soft)}
+.flow .stop::before{content:"止まる";display:inline-block;font-size:.68rem;font-weight:700;color:var(--surface);background:var(--accent);padding:0 6px;border-radius:3px;margin-right:4px}
+.flow .role{background:var(--bg);font-weight:700}
+.bracket{display:grid;grid-template-columns:7.5rem 3fr 3fr;min-width:820px;font-size:.82rem;font-weight:700}
+.bracket div{padding:8px 10px;border-right:1px solid var(--line)}
+.bracket .a{color:var(--accent)}
+.bracket .b{color:var(--ink)}
+/* 表 */
+.tbl-scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:640px;background:var(--surface);font-size:.9rem;line-height:1.65}
+th,td{border:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}
+th{background:var(--indigo-soft);font-family:var(--font-head);font-size:.85rem}
+td.gap{font-weight:700}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);padding:16px;display:grid;gap:8px;align-content:start;min-width:0}
+.card .who{font-family:var(--font-head);font-weight:700;font-size:1.05rem}
+.card .stopat{font-size:.85rem;color:var(--accent);font-weight:700}
+.card ul{margin:0;padding-left:1.1em;display:grid;gap:4px;font-size:.92rem}
+.card .rel{border-top:1px dashed var(--line);padding-top:8px;font-size:.88rem}
+ol.roots{margin:0;padding-left:1.4em;display:grid;gap:10px;max-width:70ch}
+ol.roots b{font-family:var(--font-head)}
+.cands{display:grid;gap:12px}
+.cand{background:var(--surface);border:1px solid var(--line);padding:16px;display:grid;gap:6px}
+.cand .tag{font-size:.78rem;color:var(--sub);font-weight:700;letter-spacing:.04em}
+.num{font-variant-numeric:tabular-nums}
+.sources{font-size:.85rem;color:var(--sub);display:grid;gap:4px}
+.sources a{color:var(--ink)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+footer{margin-top:36px;padding-top:16px;border-top:1px solid var(--line)}
+@media (max-width:480px){.point{grid-template-columns:1.6rem 1fr}}
+</style>
+
+<div class="wrap">
+<header>
+  <p class="eyebrow">福山・備後の採用支援　課題の地図（2026年11月30日時点）</p>
+  <h1>採用支援に、企業認知・商品認知の観点は要るか</h1>
+  <p class="question">この情報収集の目的：<b>採用支援を実施するにあたって、企業認知・商品認知の観点からも考えるべきではないか</b>を確かめる。</p>
+  <div class="answer">
+    <p class="big">要る。採用の詰まりの多くは、採用の手前で起きている。</p>
+    <p>ただし必要なのは名前を知ってもらうことではなく、<b>「何をつくっている会社で、それが街や暮らしのどこに届いているか」</b>が伝わること。そして認知は入口であって、最後の決め手は会ったときの人になる。</p>
+  </div>
+  <div class="legend" aria-label="根拠の強さの凡例">
+    <span><span class="ev act">行動</span> 実際の行動の記録（ハローワークの数字、求人の中身）</span>
+    <span><span class="ev ans">匿名</span> 匿名アンケートの回答</span>
+    <span><span class="ev pub">公開</span> 実名の記事・インタビュー（好意的に寄りやすい）</span>
+    <span><span class="ev read">読み</span> 事実からの解釈・仮説</span>
+  </div>
+</header>
+
+<section aria-labelledby="s1">
+  <h2 id="s1">なぜ「要る」と言えるか</h2>
+  <div class="points">
+    <div class="point"><span class="no">1</span><div>
+      <h3>求職者は、比べる前の「知る」段階で止まっている</h3>
+      <p>就職先を重視する大学生ほど、就職活動の序盤で地元企業を選択肢から外す。県は「BtoB分野に優良企業が多いにもかかわらず、存在を認知していない学生が多い」とまとめている。大学のキャリアセンターは、マイクロン・ディスコ・ローツェ・JELでも「全く知られておらず、学生がエントリーすらしていない」と話す。<span class="ev ans">匿名</span></p>
+    </div></div>
+    <div class="point"><span class="no">2</span><div>
+      <h3>企業の競争相手は、東京ではなく「県内の、名前が知られた会社」</h3>
+      <p>県内企業の採用担当者が答えた候補者の流出先は、「自社より知名度が高い会社」<span class="num">54%</span>、「規模が大きい会社」<span class="num">51%</span>、「広島県の会社」<span class="num">49%</span>。「東京圏の会社」は<span class="num">18%</span>。勝ち負けを分けているのは給与より知名度。<span class="ev ans">匿名</span></p>
+    </div></div>
+    <div class="point"><span class="no">3</span><div>
+      <h3>給与の差は、思っていたほど大きくない</h3>
+      <p>福山で中途採用された人の給与は、従業員4人以下の事業所が<span class="num">23.9万円</span>、1000人以上が<span class="num">25.2万円</span>（差は約5%）。求人の最低額の平均と、求職者の希望額の平均はどちらも<span class="num">22.3万円</span>。<span class="ev act">行動</span> 人が来ない理由を給与だけに求めると外れる。</p>
+    </div></div>
+    <div class="point"><span class="no">4</span><div>
+      <h3>求人には「何をするか」はあっても、「何になり、誰に届くか」がない</h3>
+      <p>ハローワークの求人53件のうち、手がけた建物や橋の名前を出した建設の求人は<span class="num">0</span>件、1日の流れを書いた求人も<span class="num">0</span>件。商工会議所の就活応援サイトでは、63社中61社のPRが「働きやすさ」の1行だった。<span class="ev act">行動</span> 商品認知（何をつくっているか）が、採用の場面で抜け落ちている。</p>
+    </div></div>
+    <div class="point"><span class="no">5</span><div>
+      <h3>中途のUターンも、「学生のころに知っていたか」で決まり始める</h3>
+      <p>地元を離れる前に地元企業をよく知っていた人ほど、Uターンの希望が強い。<span class="ev pub">公開</span> 県外にいる広島出身者の半分以上が「戻りたい」のに、戻る予定は<span class="num">7.2%</span>。結婚・子どもの就学・家の購入とともに、戻る道は閉じていく。<span class="ev ans">匿名</span></p>
+    </div></div>
+  </div>
+</section>
+
+<section aria-labelledby="s2">
+  <h2 id="s2">どこで止まり、認知がどこに効くか</h2>
+  <p class="lead">求職者が会社を選ぶ流れを6つの段に分け、主語ごとに止まりやすい段を色で示した。左の3段が企業認知・商品認知の仕事、右の3段が採用活動（説明会・見学・選考）の仕事になる。</p>
+  <div class="flow-scroll" role="region" aria-label="流れ図（横にスクロールできます）" tabindex="0">
+    <div class="bracket" aria-hidden="true"><div></div><div class="a">← 企業認知・商品認知が効く段</div><div class="b">採用活動が効く段 →</div></div>
+    <div class="flow">
+      <div class="h">主語</div>
+      <div class="h">1 知る<small>存在を知る</small></div>
+      <div class="h">2 中身がわかる<small>何をつくる会社か</small></div>
+      <div class="h">3 見に行く<small>サイト・見学・説明会</small></div>
+      <div class="h">4 会う<small>人と話す</small></div>
+      <div class="h">5 決める<small>応募・内定承諾</small></div>
+      <div class="h">6 残る<small>定着</small></div>
+
+      <div class="rowh">高卒</div>
+      <div>先生・保護者・学校の求人票が入口</div>
+      <div class="stop">求人票の仕事内容が作業の羅列。先生が「何の会社か」を説明できるか</div>
+      <div>職場見学はほぼ全社が受け入れ（強み）</div>
+      <div>見学で決まる。1人1社（9月30日まで）</div>
+      <div>求人倍率4.64倍。会社が選ばれる側</div>
+      <div class="stop">5〜29人の事業所で3年以内に53%が辞める</div>
+
+      <div class="rowh">大卒</div>
+      <div class="stop">就職サイトに載る大手が中心。地元BtoBは序盤で外れる</div>
+      <div class="stop">仕事の中身を調べやすいのは大企業。地元は調べられない</div>
+      <div>合同説明会に学生が集まらない。BtoCのブースに流れる</div>
+      <div>決め手は人・雰囲気（14人中9人）</div>
+      <div class="stop">オフィスの見た目、働き方の柔軟さで大阪・東京に</div>
+      <div>3年以内に31%（30〜99人で40%）</div>
+
+      <div class="rowh">中途・Uターン</div>
+      <div class="stop">学生のころに地元企業を知らないと、思い出されない</div>
+      <div>会社のサイトを見に来る（転職希望者の65%）</div>
+      <div>ハローワークに来る若い人は少ない</div>
+      <div>―</div>
+      <div class="stop">戻りたい人の多くが、結婚・家の購入で戻れなくなる</div>
+      <div>―</div>
+
+      <div class="rowh">企業</div>
+      <div class="stop">誇りの材料はあるが、外の言葉になっていない</div>
+      <div class="stop">1行しか書けない場では「働きやすさ」を選ぶ</div>
+      <div>見学の受け入れは強み。ただし来てもらう手前が弱い</div>
+      <div>人・雰囲気は伝わる（入社の決め手）</div>
+      <div>「金額では戦えない」と感じている</div>
+      <div>社員の紹介で採る会社は4社に1社</div>
+
+      <div class="role">認知の役割</div>
+      <div class="role">名前を通り道に置く</div>
+      <div class="role">何をつくり、どこに届くかを伝える</div>
+      <div class="role">「見に行きたい」と思わせる</div>
+      <div class="role">（人の出番）</div>
+      <div class="role">家族・先生の後押し材料</div>
+      <div class="role">入る前と後のずれを減らす</div>
+    </div>
+  </div>
+  <p class="small">出典：広島県「若年層の社会減少要因調査分析」（2024年10月）、ハローワーク福山・尾道 業務月報（令和8年9月）、厚生労働省 新規学卒就職者の離職状況、県「ひろしま就活サポーター」インタビュー、リポジトリの06〜11。</p>
+</section>
+
+<section aria-labelledby="s3">
+  <h2 id="s3">企業の悩みと、求職者が止まっている場所のすれ違い</h2>
+  <div class="tbl-scroll">
+  <table>
+    <thead><tr><th style="width:28%">企業が感じていること</th><th style="width:40%">求職者側で起きていること</th><th>すれ違い</th></tr></thead>
+    <tbody>
+      <tr><td>「金額では戦えない」（製造業）<br><span class="ev ans">匿名</span></td><td>地元の中途の採用時給与は規模の差が約5%。求人額と希望額の平均もほぼ同じ <span class="ev act">行動</span></td><td class="gap">給与は思うほど決定的ではない。ただし運転・整備・介護など人が来ない仕事では希望額が上回る</td></tr>
+      <tr><td>「人がいない」</td><td>一般事務は求人1件に約3人（福山0.36倍）。建設7.12倍、機械整備9.13倍、介護4.82倍 <span class="ev act">行動</span></td><td class="gap">人はいる。自社の仕事を選んでもらえていない</td></tr>
+      <tr><td>「大手・有名企業に負ける」<br><span class="ev ans">匿名</span></td><td>学生は就職サイトや大手のサイトで探す。地元BtoBは序盤で選択肢に入っていない <span class="ev ans">匿名</span></td><td class="gap">負ける以前に、比べる土俵に乗っていない</td></tr>
+      <tr><td>「ものづくりへの関心が下がった」（製造業）<br><span class="ev ans">匿名</span></td><td>仕事の中身にこだわる学生ほど、中身を調べやすい大企業に流れる <span class="ev ans">匿名</span>。求人に完成したものや使う人が書かれていない <span class="ev act">行動</span></td><td class="gap">関心がないのではなく、中身が見えない</td></tr>
+      <tr><td>（企業は語っていない）</td><td>働き方の柔軟さ、オフィスの見た目、「しがらみ」「性別の固定観念」のイメージで外される <span class="ev ans">匿名</span></td><td class="gap">企業が悩みとして認識していない場所で外されている</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section aria-labelledby="s4">
+  <h2 id="s4">主語ごとの悩み</h2>
+  <div class="cards">
+    <div class="card"><p class="who">企業（社長）</p><p class="stopat">止まる段：1 知る・2 中身がわかる</p>
+      <ul><li>人件費は2年で約12%上昇（最低賃金1,020円→1,141円）、価格転嫁は54.2%</li><li>人手不足倒産は2025年に427件で過去最多</li><li>誇りの材料はあるが、求人では「仕事内容」欄に入っていない。思いは紙の求人票に出ない「メッセージ」欄にある</li></ul>
+      <p class="rel"><b>認知との関係：</b>自社の価値を言葉にできないと、値上げの交渉でも、人に知ってもらうことでも不利になる <span class="ev read">読み</span></p></div>
+    <div class="card"><p class="who">新卒・高卒</p><p class="stopat">止まる段：2 中身がわかる・6 残る</p>
+      <ul><li>入口は先生・保護者・学校の求人票。県の調査でも分析の対象外</li><li>求人倍率4.64倍で、会社が選ばれる側</li><li>小さい事業所ほど早く辞める</li></ul>
+      <p class="rel"><b>認知との関係：</b>先生と保護者が「何をつくっている会社か」を知っていることが、生徒に届く条件</p></div>
+    <div class="card"><p class="who">新卒・大卒</p><p class="stopat">止まる段：1 知る・2 中身がわかる・5 決める</p>
+      <ul><li>県内の高校から大学へ進む19,400人のうち7,900人が県外へ</li><li>就職サイトの通り道に地元BtoBがいない</li><li>若い女性は22歳での転出が目立つ。「しがらみ」「ゆとり」のイメージ</li></ul>
+      <p class="rel"><b>認知との関係：</b>最も直接に効く層。「知らない」を解かないと比べてもらえない</p></div>
+    <div class="card"><p class="who">中途・Uターン</p><p class="stopat">止まる段：1 知る・5 決める</p>
+      <ul><li>県外の広島出身者の半分以上が戻りたいが、予定は7.2%</li><li>戻れないと思う時期：結婚25.5%→就学44.6%→家の購入58.2%</li><li>配偶者が広島出身だとUターン意向が高い</li></ul>
+      <p class="rel"><b>認知との関係：</b>戻ると決めたときに「あの会社がある」と思い出されるか。種まきは学生時代</p></div>
+    <div class="card"><p class="who">間に立つ人（先生・保護者・キャリアセンター）</p><p class="stopat">止まる段：1 知る・2 中身がわかる</p>
+      <ul><li>大学進学の時点で、保護者と進路指導が一度目の分かれ道をつくる</li><li>企業の39%が「進路支援の担当者との関係づくり」を効いていると答える</li></ul>
+      <p class="rel"><b>認知との関係：</b>求職者本人より先に届けるべき相手 <span class="ev read">読み</span></p></div>
+  </div>
+</section>
+
+<section aria-labelledby="s5">
+  <h2 id="s5">その下にある構造</h2>
+  <ol class="roots">
+    <li><b>語らなくても仕事が来た歴史。</b>下請け・BtoBとして育ち、自社の価値を外の言葉にする必要がなかった <span class="ev read">読み</span></li>
+    <li><b>情報の通り道が、お金を払える会社に有利。</b>学生は就職サイト、中途は民間の紹介や広告へ。ハローワーク経由の入職は2013年24%→2024年16% <span class="ev pub">公開</span></li>
+    <li><b>1行しか書けない場が多い。</b>そこでは各社が「働きやすさ」を選び、何をつくっている会社かが消える <span class="ev act">行動</span></li>
+    <li><b>誇りが届かない欄に置かれている。</b>ハローワークの「メッセージ」欄は紙の求人票に出ない <span class="ev act">行動</span></li>
+    <li><b>間に立つ人の情報が古い・少ない。</b>高卒は政策の調査でも見えにくい層</li>
+    <li><b>性別役割と「しがらみ」のイメージ。</b>若い女性が出ていく理由に挙がる <span class="ev ans">匿名</span></li>
+  </ol>
+</section>
+
+<section aria-labelledby="s6">
+  <h2 id="s6">まだ整理しきれていないこと</h2>
+  <div class="cards">
+    <div class="card"><p class="who">誇りと「人」の関係</p><p>「こういうものをつくっているという誇りが、働きたいにつながる」という見立てに対し、入社の決め手は14人中9人が「人・雰囲気」だった（多くが採用担当者、県の広報）。<span class="ev pub">公開</span></p><p class="rel">今の見立て：誇り（商品認知）は「見に行きたい」と思わせる段で効き、決め手は会ったときの人。誇りが社員に共有されている会社ほど、会ったときの人の印象も良くなる、という関係ではないか <span class="ev read">読み</span></p></div>
+    <div class="card"><p class="who">誇りを言える会社は、値上げ・賃上げもできているか</p><p>つながっていれば、支援の入口は採用ではなく「自社の価値を言葉にする」ことになる。地元企業のデータはまだない。</p><p class="rel">確かめ方（インタビューなし）：価格転嫁の発注者リスト、商工会議所の景況調査の自由記述、事業承継の案件に書かれた理由</p></div>
+    <div class="card"><p class="who">介護はなぜ書き分けないのか</p><p>ハローワークでは10件中8件が同じ言葉。一方、ジモティーやengageでは同じ業界の会社が1日の流れや職員の名前まで書いていた。<span class="ev act">行動</span></p><p class="rel">確かめ方：同じ法人の、媒体ごとの求人を並べて比べる</p></div>
+  </div>
+</section>
+
+<section aria-labelledby="s7">
+  <h2 id="s7">ここから見える、支援の対象の候補</h2>
+  <p class="lead">施策ではなく「誰の、どの段に手を出すか」の候補。どれを選ぶかは次に決めること。</p>
+  <div class="cands">
+    <div class="cand"><p class="tag">候補A　段1〜2 ／ 大卒・高卒 × BtoBのものづくり</p><h3>「何をつくり、街のどこに届いているか」を、学生と先生の通り道に置く</h3><p class="small">根拠が最も厚い（県の調査、流出先の回答、求人の中身）。間に立つ人（先生・保護者）を最初の相手にできる。</p></div>
+    <div class="cand"><p class="tag">候補B　段2 ／ 企業 × 無料の掲載先</p><h3>すでにある無料の場（ハローワーク・県・商工会議所）の中身を、誇りが届く形に直す</h3><p class="small">お金がかからず、低予算の会社に合う。材料は社内にある（メッセージ欄、engage、社内報）。ただし場そのものの見られ方は弱い（ひろしまワークスは停止中）。</p></div>
+    <div class="cand"><p class="tag">候補C　段1・5 ／ 中途・Uターン</p><h3>県外にいる地元出身の20〜30代に、戻る前に思い出してもらう</h3><p class="small">対象は県推定で約1万1,600人。家族の事情で決まるため、会社だけで動かせる部分は小さい。</p></div>
+  </div>
+</section>
+
+<footer class="sources">
+  <p><b>詳しい資料（リポジトリ honmura-sys/saiyou、ブランチ claude/inspiring-cannon-gonik7）</b></p>
+  <p>06 地元企業の発信／07 PEST分析（主語別）／08 行動データで見る企業と求職者の悩み／09 無料求人媒体の求人の書き方／10 良い求人・発信の事例集、入社の決め手／11 備後の会社のSNSアカウント一覧</p>
+  <p><a href="https://www.pref.hiroshima.lg.jp/uploaded/attachment/596563.pdf" target="_blank" rel="noopener">広島県「若年層の社会減少要因調査分析」概要資料（2024年10月）</a></p>
+  <p><a href="https://jsite.mhlw.go.jp/hiroshima-roudoukyoku/riyousha_mokuteki_menu/kyushokuchu/oshirase/kyujininfo_2021_00049.html" target="_blank" rel="noopener">ハローワーク福山 業務月報</a>／<a href="https://jsite.mhlw.go.jp/hiroshima-roudoukyoku/riyousha_mokuteki_menu/kyushokuchu/oshirase/kyujininfo_2021_00113.html" target="_blank" rel="noopener">ハローワーク尾道 業務月報</a>（令和8年9月分）</p>
+  <p><a href="https://www.stat.go.jp/data/idou/2025np/jissu/pdf/2025gaiyou.pdf" target="_blank" rel="noopener">総務省 住民基本台帳人口移動報告2025年</a>／<a href="https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000137940.html" target="_blank" rel="noopener">厚生労働省 新規学卒就職者の離職状況</a>／<a href="https://www.jil.go.jp/press/documents/20160607.pdf" target="_blank" rel="noopener">労働政策研究・研修機構 UIJターン調査（2016年）</a></p>
+</footer>
+</div>
