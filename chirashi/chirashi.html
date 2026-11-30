@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>採用プランニング チラシ（仮）</title>
+<style>
+@font-face{font-family:"BIZ UDGothic";font-weight:400;src:url(fonts/biz-udgothic-japanese-400-normal.woff2) format("woff2");}
+@font-face{font-family:"BIZ UDGothic";font-weight:700;src:url(fonts/biz-udgothic-japanese-700-normal.woff2) format("woff2");}
+@page{size:A4;margin:0}
+:root{
+  --base:#F6F3EC;   /* ベース：生成り */
+  --main:#1E3A4C;   /* メイン：深い藍 */
+  --sub:#5B6E7A;    /* 補助文字 */
+  --line:#D9D3C7;
+  --accent:#E07B2E; /* アクセント：橙（申込の導線だけ） */
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"BIZ UDGothic",sans-serif;color:var(--main);background:#888;line-height:1.3;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page{width:210mm;height:297mm;background:var(--base);position:relative;overflow:hidden;margin:0 auto 10mm;page-break-after:always}
+@media print{body{background:none}.page{margin:0}}
+.ph{background:#FFF1B8;padding:0 .4em;border-radius:1mm;color:#6B5200;font-weight:700}
+
+/* ===== 表面 ===== */
+.hero{background:var(--main);color:#fff;padding:15mm 16mm 11mm}
+.lead{font-size:14pt;line-height:1.55;color:#D6E2EA}
+.lead b{color:#fff}
+.catch{font-size:40pt;font-weight:700;line-height:1.22;margin:7mm 0 6.5mm;letter-spacing:.01em}
+.catch em{font-style:normal;border-bottom:2.2mm solid var(--accent);padding-bottom:.5mm}
+.hero-sub{font-size:11.5pt;line-height:1.7;color:#E6EEF3}
+.hero-sub b{color:#fff}
+
+.sec{padding:0 16mm}
+.h2{font-size:16pt;font-weight:700;margin:8mm 0 4mm;line-height:1.35}
+.h2 small{display:block;font-size:9.5pt;font-weight:400;color:var(--sub);margin-bottom:1.5mm;letter-spacing:.08em}
+
+.reasons{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm}
+.reason{background:#fff;border-radius:2mm;padding:4.5mm 4.5mm}
+.reason .q{font-size:11.5pt;font-weight:700;line-height:1.45;margin-bottom:2.5mm}
+.reason .a{font-size:9pt;line-height:1.6;color:var(--sub)}
+
+.steps{display:flex;flex-direction:column;gap:2.6mm}
+.step{display:grid;grid-template-columns:13mm 1fr;align-items:start;gap:3mm;border-top:.3mm solid var(--line);padding-top:2.6mm}
+.step:first-child{border-top:none;padding-top:0}
+.num{font-size:24pt;font-weight:700;line-height:1;color:var(--main)}
+.step .t{font-size:12.5pt;font-weight:700;margin-bottom:1mm}
+.step .d{font-size:9.5pt;line-height:1.6;color:var(--sub)}
+
+.toback{position:absolute;left:0;right:0;bottom:0;background:var(--accent);color:#fff;padding:5.5mm 16mm;display:flex;justify-content:space-between;align-items:center}
+.toback .l{font-size:13pt;font-weight:700}
+.toback .r{font-size:10pt}
+
+/* ===== 裏面 ===== */
+.b-top{padding:15mm 16mm 0}
+.check{background:#fff;border-radius:2.5mm;padding:7mm 8mm 6mm;margin-top:4mm}
+.check-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4mm}
+.check-head .t{font-size:17pt;font-weight:700}
+.check-head .t span{font-size:11pt;font-weight:400;color:var(--sub);margin-left:2mm}
+.check ul{list-style:none;display:flex;flex-direction:column;gap:2.6mm}
+.check li{display:grid;grid-template-columns:7mm 1fr;align-items:center;font-size:11pt;line-height:1.45}
+.box{width:5mm;height:5mm;border:.45mm solid var(--main);border-radius:.8mm;background:#fff}
+.result{margin-top:5mm;border-top:.3mm dashed var(--line);padding-top:4mm;font-size:10pt;line-height:1.65}
+.result b{font-size:11.5pt}
+
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8mm;padding:0 16mm}
+.consult .meta{display:flex;gap:2mm;flex-wrap:wrap;margin-bottom:3.5mm}
+.tag{font-size:9pt;background:var(--main);color:#fff;border-radius:5mm;padding:.8mm 3mm}
+.kv{font-size:9.5pt;line-height:1.6}
+.kv dt{font-weight:700;font-size:10pt;margin-top:2.5mm}
+.kv dd{color:var(--sub)}
+.flow{display:flex;align-items:center;gap:1.5mm;margin-top:4mm;font-size:9pt;font-weight:700}
+.flow span{background:#fff;border-radius:1.5mm;padding:1.6mm 2.4mm}
+.flow i{font-style:normal;color:var(--sub)}
+
+.prof .name{font-size:15pt;font-weight:700;margin-bottom:1mm}
+.prof .role{font-size:9.5pt;color:var(--sub);margin-bottom:3mm}
+.prof ul{list-style:none;font-size:9pt;line-height:1.55;display:flex;flex-direction:column;gap:1.6mm}
+.prof li{padding-left:3.5mm;position:relative}
+.prof li::before{content:"";position:absolute;left:0;top:1.9mm;width:1.5mm;height:1.5mm;background:var(--main);border-radius:50%}
+.prof li b{font-weight:700}
+
+.contact{position:absolute;left:0;right:0;bottom:0;background:var(--main);color:#fff;padding:7mm 16mm;display:grid;grid-template-columns:1fr 30mm;gap:8mm;align-items:center}
+.contact .cta{font-size:16pt;font-weight:700;margin-bottom:2.5mm}
+.contact .cta em{font-style:normal;color:#FFC08F}
+.contact .info{font-size:10.5pt;line-height:1.75}
+.contact .note{font-size:8.5pt;color:#C9D6DE;margin-top:1.5mm}
+.qr{width:30mm;height:30mm;background:#fff;border-radius:1.5mm;display:flex;align-items:center;justify-content:center;text-align:center;font-size:8pt;color:#6B5200}
+.qr-cap{font-size:8pt;white-space:nowrap;text-align:center;margin-top:1.5mm;color:#fff}
+</style>
+</head>
+<body>
+
+<!-- ================= 表面 ================= -->
+<section class="page">
+  <div class="hero">
+    <p class="lead">求人を出しても、応募が来ない。<br><b>でも、広告費はこれ以上かけられない。</b></p>
+    <h1 class="catch">広告費の前に、<br>採用の<em>“設計”</em>を。</h1>
+    <p class="hero-sub">専門学校で学生の就職活動に伴走し、企業のスカウト採用の運用も担ってきました。<br><b>「求職者がどこで応募をやめるか」を知る立場から</b>、お金をかけずにできる採用の計画を、社長と一緒につくります。</p>
+  </div>
+
+  <div class="sec">
+    <h2 class="h2"><small>求職者の側から見ると</small>応募が来ないのは、たとえばこんなとき。</h2>
+    <div class="reasons">
+      <div class="reason">
+        <p class="q">どんな一日になるか、<br>想像できない</p>
+        <p class="a">仕事内容が「一般事務」「製造スタッフ」だけだと、自分が働く姿を思い描けず、次の求人へ進んでしまいます。</p>
+      </div>
+      <div class="reason">
+        <p class="q">どんな人と働くのか、<br>見えない</p>
+        <p class="a">社員の顔や声が見えない会社は、条件が同じでも後回しにされがちです。</p>
+      </div>
+      <div class="reason">
+        <p class="q">問い合わせても、<br>返事が遅い</p>
+        <p class="a">連絡が数日空くだけで、求職者は他社の選考に進みます。応募のあとも採用の一部です。</p>
+      </div>
+    </div>
+
+    <h2 class="h2"><small>採用プランニングで一緒にやること</small>広告に頼らない、3つの見直し。</h2>
+    <div class="steps">
+      <div class="step"><div class="num">1</div><div><p class="t">誰に来てほしいかを決める</p><p class="d">いつまでに・何人・どんな人が必要か。今いる社員の話から、会社に合う人物像と採用計画を言葉にします。</p></div></div>
+      <div class="step"><div class="num">2</div><div><p class="t">伝わる言葉に直す</p><p class="d">求人票・会社紹介・スカウト文を、求職者が「ここで働く自分」を想像できる中身に書き直します。</p></div></div>
+      <div class="step"><div class="num">3</div><div><p class="t">お金をかけない集め方と、応募後の動きを整える</p><p class="d">ハローワーク、Indeedなどの無料枠、学校とのつながり、社員の紹介、SNS。会社に合う手段を選び、応募後の連絡の流れまで決めます。</p></div></div>
+    </div>
+  </div>
+
+  <div class="toback">
+    <p class="l">まずは裏面の「3分チェック」から</p>
+    <p class="r">無料相談のご案内も裏面に →</p>
+  </div>
+</section>
+
+<!-- ================= 裏面 ================= -->
+<section class="page">
+  <div class="b-top">
+    <div class="check">
+      <div class="check-head"><p class="t">採用の準備 3分チェック<span>当てはまるものに ✓</span></p></div>
+      <ul>
+        <li><span class="box"></span>「いつまでに・何人・どんな人が欲しいか」を一言で言える</li>
+        <li><span class="box"></span>求人票を、この半年のうちに見直した</li>
+        <li><span class="box"></span>社長自身が、面接や会社説明に時間をとれる</li>
+        <li><span class="box"></span>社員に、取材や写真撮影をお願いできる</li>
+        <li><span class="box"></span>最近辞めた人の理由を把握している</li>
+        <li><span class="box"></span>応募や問い合わせに、2日以内に返事ができる</li>
+        <li><span class="box"></span>ハローワーク以外の募集方法も、試してみたい</li>
+      </ul>
+      <p class="result"><b>✓が少なくても大丈夫です。</b>空いている欄は、お金をかけずに伸ばせる余地です。<br>3・4・7に✓が付いた会社は、すぐに動き出せます。無料相談では、このチェックをもとに話を進めます。</p>
+    </div>
+  </div>
+
+  <h2 class="h2" style="padding:0 16mm;margin-top:9mm">無料相談と、相談する人のこと</h2>
+  <div class="two">
+    <div class="consult">
+      <div class="meta"><span class="tag"><span class="ph">60</span>分</span><span class="tag">訪問・オンライン</span><span class="tag">無料</span></div>
+      <dl class="kv">
+        <dt>お聞きすること</dt>
+        <dd>欲しい人・人数・時期／今の募集方法と応募の状況／3分チェックの結果</dd>
+        <dt>お持ち帰りいただくもの</dt>
+        <dd>応募が来ない理由の見立てと、<b style="color:var(--main)">お金をかけずに今日からできる最初の一手</b>をまとめたメモ</dd>
+        <dt>こんな方に</dt>
+        <dd>広告費は出せないけれど、採用には本気で向き合いたい経営者・ご担当者</dd>
+      </dl>
+      <div class="flow"><span>無料相談</span><i>→</i><span>採用計画づくり</span><i>→</i><span>一緒に実行</span></div>
+    </div>
+
+    <div class="prof">
+      <p class="name"><span class="ph">氏名</span></p>
+      <p class="role">採用プランナー／<span class="ph">拠点：福山市</span></p>
+      <ul>
+        <li><b>専門学校職員</b>として、専門学生の就職活動に伴走。学生のキャリア支援・学科運営</li>
+        <li><b>中途採用の運用</b>：YOUTRUST・LinkedIn・Wantedly・Indeed。候補者選び、スカウト送信、日程調整</li>
+        <li>スカウト運用で、候補者の母集団を<b>2か月で約2倍</b>に改善。ハイクラス層の採用決定実績あり</li>
+        <li><b>キャリアイベント</b>の企画・運営、ファシリテーション</li>
+        <li><b>AI（Claude・ChatGPT）</b>で採用業務を効率化。候補者ごとのスカウト文づくり、リサーチ・整理</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="contact">
+    <div>
+      <p class="cta">無料相談は、<em>このチラシを見た</em>とお伝えください</p>
+      <p class="info">電話 <span class="ph">000-0000-0000</span>　メール <span class="ph">mail@example.com</span><br>受付 <span class="ph">平日 9:00–18:00</span></p>
+      <p class="note">※広島県・福山市の採用関連の補助金が使えるかどうかも、相談のなかで一緒に確認します。</p>
+    </div>
+    <div>
+      <div class="qr">［QRコード］<br>相談申込<br>フォーム</div>
+      <p class="qr-cap">読み取って相談を申し込む</p>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>
