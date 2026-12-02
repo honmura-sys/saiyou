@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""専門学校の広報・高校生の進路に関する記事を、公開サイトの一覧ページから集める。
+"""専門学校の広報担当と新卒採用担当に向けて、教育・進路・就職の記事を公開サイトの一覧から集める。
 
 集めるのは「見出し・日付・URL・要約（サイトが一覧に出している範囲）・タグ」だけで、
 記事本文は保存しない。本文は各サイトのリンク先で読む。
@@ -31,13 +31,41 @@ REPORT_DIR = ROOT / "reports"
 USER_AGENT = "Mozilla/5.0 (compatible; edu-news-collector/1.0)"
 REQUEST_INTERVAL_SEC = 2.0  # 同じサイトに続けてアクセスしないよう間隔を空ける
 TIMEOUT_SEC = 30
+BACKFILL_DAYS = 90  # 収集元を初めて読んだ回は、これより古い記事をレポートに出さない
 
-# 記事に付ける「注目ラベル」。見出し・要約・タグにどれか1語でも入っていれば付く。
+# ---------------------------------------------------------------- 読み手と札
+#
+# 記事には、見出し・要約・タグに含まれる言葉から「札」を付ける。
+# 読み手ごとに見たい札が違うので、レポートは読み手ごとに分けて並べる。
+
 LABELS: dict[str, list[str]] = {
+    # ① 専門学校の広報担当
     "専門学校": ["専門学校", "専修学校", "専門課程"],
-    "高校生の進路": ["高校生", "高3", "高2", "高1", "進路", "志望校", "進学", "保護者", "高校教員", "進路指導"],
-    "募集・広報": ["募集", "広報", "オープンキャンパス", "OC", "出願", "志願", "入試", "資料請求", "パンフレット", "SNS", "Instagram"],
-    "調査データ": ["調査", "アンケート", "データ", "白書", "センサス", "動向", "推移", "実態"],
+    "大学・競合の動き": ["大学", "短大", "新設", "改組", "学部", "定員", "志願者", "学生募集DX"],
+    "高校生の進路": ["高校生", "高3", "高2", "高1", "進路", "志望校", "進学", "保護者", "高校教員", "進路指導", "10代"],
+    "募集・広報": ["募集", "広報", "オープンキャンパス", "出願", "志願", "入試", "資料請求", "パンフレット", "ダイレクトメール", "SNS", "Instagram", "ブランディング"],
+    # ② 新卒採用担当
+    "学生の意識・価値観": ["価値観", "学生の意識", "高校生の意識", "キャリア意識", "就職意識", "職業観", "仕事観", "Z世代", "若者", "本音", "考え方", "企業選び", "企業選択", "キャリア形成", "キャリア意向", "ライフスタイル"],
+    "就職活動": ["就活", "就職", "新卒", "内定", "インターン", "卒業予定", "採用活動", "エントリー", "面接", "高卒"],
+    "受けてきた教育": ["探究", "学習指導要領", "指導要領", "カリキュラム", "PBL", "アクティブラーニング", "初年次教育", "入学前教育", "学修成果", "キャリア教育", "職業理解", "実践的な教育", "実践教育", "産学連携", "資格", "リスキリング", "教育改革"],
+    "育成・定着": ["育成", "定着", "早期離職", "離職", "内定者", "新入社員", "新人", "若手", "入社後", "入社半年", "研修", "エンゲージメント", "オンボーディング"],
+    # 共通
+    "調査データ": ["調査", "アンケート", "白書", "センサス", "動向", "推移", "実態"],
+}
+
+AUDIENCES: dict[str, dict] = {
+    "①": {
+        "name": "専門学校の広報担当向け",
+        "point": "競合校・大学の動き、高校生が何を考えて進学先を選んでいるか、施策のヒント",
+        "labels": {"専門学校": 4, "高校生の進路": 3, "募集・広報": 2, "大学・競合の動き": 1, "調査データ": 1},
+        "needs_any": {"専門学校", "高校生の進路", "募集・広報"},
+    },
+    "②": {
+        "name": "新卒採用担当向け",
+        "point": "高校生・大学生がどう考えているか、どんな教育を受けてきたか、どう育成・定着させるか",
+        "labels": {"学生の意識・価値観": 4, "就職活動": 3, "受けてきた教育": 3, "育成・定着": 2, "高校生の進路": 1, "調査データ": 1},
+        "needs_any": {"学生の意識・価値観", "就職活動", "受けてきた教育", "育成・定着"},
+    },
 }
 
 
@@ -71,16 +99,34 @@ def first(pattern: str, text: str) -> str:
     return clean(m.group(1)) if m else ""
 
 
+def wordpress(source: str, base: str, kinds: dict[str, str]) -> list[dict]:
+    """WordPress の公開API（/wp-json/wp/v2/<種類>）から記事一覧を読む。"""
+    items = []
+    for kind, tag in kinds.items():
+        data = json.loads(fetch(f"{base}/wp-json/wp/v2/{kind}?per_page=20&_fields=date,link,title,excerpt"))
+        for p in data:
+            items.append({
+                "source": source,
+                "url": p["link"],
+                "title": clean(p["title"]["rendered"]),
+                "date": p["date"][:10],
+                "summary": clean(p.get("excerpt", {}).get("rendered", ""))[:300],
+                "tags": [tag],
+            })
+    return items
+
+
 # ---------------------------------------------------------------- サイトごとの取得
 
 def collect_between() -> list[dict]:
     """進研アド「Between情報サイト」。トップと、専門学校・広報・調査のカテゴリ一覧を読む。"""
     pages = [
         "https://between.shinken-ad.co.jp/",
-        "https://between.shinken-ad.co.jp/cat01/",            # ニュース
-        "https://between.shinken-ad.co.jp/cat03/",            # 専門学校
+        "https://between.shinken-ad.co.jp/cat01/",              # ニュース
+        "https://between.shinken-ad.co.jp/cat03/",              # 専門学校
         "https://between.shinken-ad.co.jp/keyword/keyword02/",  # #募集広報・広報
         "https://between.shinken-ad.co.jp/keyword/keyword10/",  # #マーケット調査
+        "https://between.shinken-ad.co.jp/keyword/keyword18/",  # #キャリア支援
     ]
     items: dict[str, dict] = {}
     for page in pages:
@@ -91,14 +137,13 @@ def collect_between() -> list[dict]:
             if not title:
                 continue
             ym = re.search(r'<p class="release">(\d{4})\.(\d{2})<span[^>]*>(\d{2})</span>', block)
-            date = f"{ym.group(1)}-{ym.group(2)}-{ym.group(3)}" if ym else ""
             tags = [clean(t).lstrip("#").strip() for t in re.findall(r"<li>(.*?)</li>", block, re.S)]
             category = first(r'<p class="category">(.*?)</p>', block)
             items.setdefault(url, {
                 "source": "Between（進研アド）",
                 "url": url,
                 "title": title,
-                "date": date,
+                "date": f"{ym.group(1)}-{ym.group(2)}-{ym.group(3)}" if ym else "",
                 "summary": first(r'<div class="copy">(.*?)</div>', block),
                 "tags": [t for t in [category, *tags] if t],
             })
@@ -106,7 +151,7 @@ def collect_between() -> list[dict]:
 
 
 def collect_recruit_souken() -> list[dict]:
-    """リクルート進学総研。トップと、高校生調査・専門学校調査・募集広報のテーマ一覧を読む。"""
+    """リクルート進学総研。トップと、高校生調査・学校調査・募集広報・キャリア教育のテーマ一覧を読む。"""
     base = "https://souken.shingakunet.com"
     pages = {
         "/": "",
@@ -115,6 +160,7 @@ def collect_recruit_souken() -> list[dict]:
         "/research/cat-3/": "高等教育機関の調査",
         "/higher/theme-11/": "学生募集・OC",
         "/higher/theme-06/": "ブランディング・広報",
+        "/higher/theme-13/": "就業力・キャリア教育",
         "/secondary/theme-06/": "教育・進路環境データ／文献",
     }
     pat = re.compile(r'<a[^>]+href="((?:https://souken\.shingakunet\.com)?/(higher|secondary|research|resource)/(\d{4})/(\d{2})/[^"#?]+\.html)"[^>]*>(.*?)</a>', re.S)
@@ -140,21 +186,37 @@ def collect_recruit_souken() -> list[dict]:
 
 
 def collect_mynavi_souken() -> list[dict]:
-    """マイナビ進学総合研究所。WordPress の公開API（記事一覧のJSON）を読む。"""
-    base = "https://souken.shingaku.mynavi.jp/wp-json/wp/v2/"
-    kinds = {"research": "調査レポート", "column": "コラム", "posts": "お知らせ"}
+    """マイナビ進学総合研究所（高校生の進学）。"""
+    return wordpress("マイナビ進学総合研究所", "https://souken.shingaku.mynavi.jp",
+                     {"research": "調査レポート", "column": "コラム", "posts": "お知らせ"})
+
+
+def collect_mynavi_career() -> list[dict]:
+    """マイナビキャリアリサーチLab（学生の就職意識・新卒採用）。"""
+    return wordpress("マイナビキャリアリサーチLab", "https://career-research.mynavi.jp",
+                     {"reserch": "調査データ", "report": "研究レポート", "column": "コラム"})
+
+
+def collect_hrpro() -> list[dict]:
+    """HR総研（人事向けの調査レポート。新卒学生の就職活動動向調査など）。"""
+    src = fetch("https://www.hrpro.co.jp/research.php")
     items = []
-    for kind, label in kinds.items():
-        data = json.loads(fetch(f"{base}{kind}?per_page=20&_fields=date,link,title,excerpt"))
-        for p in data:
-            items.append({
-                "source": "マイナビ進学総合研究所",
-                "url": p["link"],
-                "title": clean(p["title"]["rendered"]),
-                "date": p["date"][:10],
-                "summary": clean(p.get("excerpt", {}).get("rendered", ""))[:300],
-                "tags": [label],
-            })
+    for m in re.finditer(r'<a href="(research_detail\.php\?r_no=\d+)">(.*?)</a>', src, re.S):
+        block = m.group(2)
+        h2 = re.search(r"<h2[^>]*>(.*?)</h2>", block, re.S)
+        title = clean(re.sub(r'<span class="new">.*?</span>', "", h2.group(1))) if h2 else ""
+        if not title:
+            continue
+        sub = first(r"<h3>(.*?)</h3>", block)
+        day = first(r'<p class="day">(.*?)</p>', block).replace("/", "-")
+        items.append({
+            "source": "HR総研",
+            "url": "https://www.hrpro.co.jp/" + m.group(1),
+            "title": title,
+            "date": day,
+            "summary": " ".join(x for x in [sub, first(r'<p class="text">(.*?)</p>', block)] if x)[:300],
+            "tags": ["調査レポート"],
+        })
     return items
 
 
@@ -162,15 +224,28 @@ SOURCES = {
     "Between（進研アド）": collect_between,
     "リクルート進学総研": collect_recruit_souken,
     "マイナビ進学総合研究所": collect_mynavi_souken,
+    "マイナビキャリアリサーチLab": collect_mynavi_career,
+    "HR総研": collect_hrpro,
 }
 
 
-# ---------------------------------------------------------------- 保存とレポート
+# ---------------------------------------------------------------- 札と読み手
 
 def label(item: dict) -> list[str]:
     text = " ".join([item["title"], item["summary"], *item["tags"]])
     return [name for name, words in LABELS.items() if any(w in text for w in words)]
 
+
+def audiences(item: dict) -> list[str]:
+    return [key for key, a in AUDIENCES.items() if a["needs_any"] & set(item["labels"])]
+
+
+def score(item: dict, key: str) -> int:
+    weights = AUDIENCES[key]["labels"]
+    return sum(weights.get(l, 0) for l in item["labels"])
+
+
+# ---------------------------------------------------------------- 保存とレポート
 
 def load() -> dict[str, dict]:
     if DATA_FILE.exists():
@@ -184,42 +259,57 @@ def save(articles: dict[str, dict]) -> None:
     DATA_FILE.write_text(json.dumps(rows, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
-def priority(item: dict) -> int:
-    """専門学校 × 高校生 × 広報 が重なるほど上に出す。"""
-    weights = {"専門学校": 4, "高校生の進路": 3, "募集・広報": 2, "調査データ": 1}
-    return sum(weights[l] for l in item["labels"])
+def bullet(i: dict, key: str | None) -> list[str]:
+    shown = [l for l in i["labels"] if key is None or l in AUDIENCES[key]["labels"]]
+    out = [f"- **[{i['title']}]({i['url']})**",
+           f"  - {i['date']}・{i['source']} " + " ".join(f"`{l}`" for l in shown)]
+    if i["summary"]:
+        out.append(f"  - {i['summary'][:160]}")
+    return out
 
 
-def write_report(new_items: list[dict], errors: list[str], today: str, total: int) -> Path:
+def write_report(items: list[dict], errors: list[str], today: str, total: int) -> Path:
+    """その日に初めて見つけた記事を、読み手ごとに並べる。同じ日に何度実行しても1つのファイルにまとまる。"""
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
-    lines = [f"# 専門学校広報・高校生の進路 情報収集レポート（{today}）", ""]
-    lines.append(f"- 新着: **{len(new_items)}件**（蓄積 {total}件）")
-    lines.append("- 収集元: " + " / ".join(SOURCES))
+    lines = [f"# 教育・進路・就職 情報収集レポート（{today}）", "",
+             f"- 新着: **{len(items)}件**（蓄積 {total}件）",
+             "- 収集元: " + " / ".join(SOURCES)]
     if errors:
         lines.append("- 取得できなかった収集元: " + " / ".join(errors))
     lines.append("")
 
-    focus = [i for i in new_items if "専門学校" in i["labels"] or "高校生の進路" in i["labels"]]
-    others = [i for i in new_items if i not in focus]
-    for heading, group in (("注目（専門学校・高校生の進路）", focus), ("その他の新着", others)):
+    for key, a in AUDIENCES.items():
+        group = [i for i in items if key in i["audiences"]]
+        lines += [f"## {key} {a['name']}（{len(group)}件）", "", f"見るポイント: {a['point']}", ""]
+        for i in sorted(group, key=lambda x: (score(x, key), x["date"]), reverse=True):
+            lines += bullet(i, key)
         if not group:
-            continue
-        lines += [f"## {heading}", ""]
-        for i in sorted(group, key=lambda x: (priority(x), x["date"]), reverse=True):
-            badges = " ".join(f"`{l}`" for l in i["labels"])
-            lines.append(f"- **[{i['title']}]({i['url']})**")
-            lines.append(f"  - {i['date']}・{i['source']} {badges}")
-            if i["summary"]:
-                lines.append(f"  - {i['summary'][:160]}")
+            lines.append("今回は該当する新着がありませんでした。")
         lines.append("")
-    if not new_items:
-        lines += ["今回は新着がありませんでした。", ""]
+
+    others = [i for i in items if not i["audiences"]]
+    if others:
+        lines += [f"## その他の新着（{len(others)}件）", ""]
+        for i in sorted(others, key=lambda x: x["date"], reverse=True):
+            lines += bullet(i, None)
+        lines.append("")
 
     text = "\n".join(lines)
     path = REPORT_DIR / f"{today}.md"
     path.write_text(text, encoding="utf-8")
     (REPORT_DIR / "latest.md").write_text(text, encoding="utf-8")
     return path
+
+
+def write_status(now: datetime, counts: dict[str, int], errors: list[str], new: int, total: int) -> None:
+    """毎回の実行結果を reports/last_run.md に残す（新着の有無に関係なく上書き）。"""
+    REPORT_DIR.mkdir(parents=True, exist_ok=True)
+    lines = [f"# 最終実行: {now.strftime('%Y-%m-%d %H:%M')}（日本時間）", "",
+             f"- 新着 {new}件／蓄積 {total}件", ""]
+    for name in SOURCES:
+        mark = "取得できず" if name in errors else f"{counts.get(name, 0)}件"
+        lines.append(f"- {name}: {mark}")
+    (REPORT_DIR / "last_run.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def main() -> int:
@@ -229,26 +319,33 @@ def main() -> int:
 
     now = datetime.now(JST)
     today = now.strftime("%Y-%m-%d")
+    since = (now - timedelta(days=BACKFILL_DAYS)).strftime("%Y-%m")
     articles = load()
-    first_run = not articles
-    new_items, errors = [], []
+    known_sources = {a["source"] for a in articles.values()}
+    new_items, errors, counts = [], [], {}
 
     for name, collector in SOURCES.items():
         try:
             got = collector()
-        except (urllib.error.URLError, TimeoutError, ValueError, KeyError) as e:
+        except (urllib.error.URLError, TimeoutError, ValueError, KeyError, AttributeError) as e:
             print(f"[失敗] {name}: {e}", file=sys.stderr)
             errors.append(name)
             continue
         print(f"[取得] {name}: {len(got)}件", file=sys.stderr)
+        counts[name] = len(got)
+        if not got:  # 0件はサイトの作りが変わった可能性が高い
+            errors.append(name)
+        first_time = name not in known_sources
         for item in got:
-            item["labels"] = label(item)
             old = articles.get(item["url"])
             if old:
                 old["tags"] = sorted(set(old["tags"]) | set(item["tags"]))
-                old["labels"] = label(old)
                 continue
             item["first_seen"] = today
+            item["labels"] = label(item)
+            # 初めて読む収集元の過去記事は「新着」扱いにしない（直近・札付きだけ出す）
+            if first_time and (not item["labels"] or item["date"] < since):
+                item["backfill"] = True
             articles[item["url"]] = item
             new_items.append(item)
 
@@ -256,21 +353,26 @@ def main() -> int:
         print("すべての収集元で取得に失敗しました。", file=sys.stderr)
         return 1
 
+    # 札の決め方を変えたときにも合わせられるよう、毎回すべて付け直す
+    for a in articles.values():
+        a["labels"] = label(a)
+        a["audiences"] = audiences(a)
+
     if args.dry_run:
-        for i in sorted(new_items, key=priority, reverse=True):
-            print(f"{i['date']}\t{i['source']}\t{','.join(i['labels'])}\t{i['title']}")
+        for i in sorted(new_items, key=lambda x: x["date"], reverse=True):
+            print(f"{i['date']}\t{i['source']}\t{''.join(i['audiences']) or '-'}\t{','.join(i['labels'])}\t{i['title']}")
         return 0
 
     save(articles)
-    # 初回は過去記事がすべて「新着」になるので、直近90日の注目ラベル付きに絞ってレポートする
-    if first_run:
-        since = (now - timedelta(days=90)).strftime("%Y-%m")
-        report_items = [i for i in new_items if i["labels"] and i["date"] >= since]
+    write_status(now, counts, errors, len(new_items), len(articles))
+    todays = [a for a in articles.values() if a.get("first_seen") == today and not a.get("backfill")]
+    if todays:
+        path = write_report(todays, errors, today, len(articles))
+        print(f"新着 {len(new_items)}件 → {path.relative_to(ROOT)}", file=sys.stderr)
     else:
-        report_items = new_items
-    path = write_report(report_items, errors, today, len(articles))
-    print(f"新着 {len(new_items)}件 → {path.relative_to(ROOT)}", file=sys.stderr)
-    return 0
+        # 新着がない日は latest.md を書き換えない（前回の新着一覧を残す）
+        print("新着 0件（レポートは更新しない）", file=sys.stderr)
+    return 2 if errors else 0
 
 
 if __name__ == "__main__":
