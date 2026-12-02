@@ -32,6 +32,8 @@ USER_AGENT = "Mozilla/5.0 (compatible; edu-news-collector/1.0)"
 REQUEST_INTERVAL_SEC = 2.0  # 同じサイトに続けてアクセスしないよう間隔を空ける
 TIMEOUT_SEC = 30
 BACKFILL_DAYS = 90  # 収集元を初めて読んだ回は、これより古い記事をレポートに出さない
+SUMMARY_FETCH_LIMIT = 60  # 概要を補うために記事ページを開く上限（1回の実行あたり）
+SUMMARY_MAX_CHARS = 150
 
 # ---------------------------------------------------------------- 読み手と札
 #
@@ -229,6 +231,45 @@ SOURCES = {
 }
 
 
+# ---------------------------------------------------------------- 概要の補完
+#
+# 一覧に要約が出ないサイト（リクルート進学総研など）のために、新着記事だけページを開いて
+# サイトが用意している概要（検索結果やSNSに出る説明文）を読む。無い場合は冒頭の段落を短く切って使う。
+
+def page_summary(url: str) -> str:
+    src = fetch(url)
+    for tag in re.findall(r"<meta\b[^>]*>", src, re.I):
+        attrs = dict((k.lower(), v) for k, v in re.findall(r'([\w:-]+)\s*=\s*"([^"]*)"', tag))
+        key = attrs.get("property") or attrs.get("name") or ""
+        text = clean(attrs.get("content", ""))
+        if key.lower() in ("og:description", "description") and len(text) >= 20 and not text.startswith("このページは"):
+            return shorten(text)
+    body = re.sub(r"<(script|style|nav|header|footer)\b[^>]*>.*?</\1>", "", src, flags=re.S | re.I)
+    for m in re.finditer(r"<p\b[^>]*>(.*?)</p>", body, re.S):
+        text = clean(m.group(1))
+        if len(text) > 40:
+            return shorten(text)
+    return ""
+
+
+def shorten(text: str) -> str:
+    return text if len(text) <= SUMMARY_MAX_CHARS else text[:SUMMARY_MAX_CHARS].rstrip() + "…"
+
+
+def fill_summaries(items: list[dict]) -> None:
+    targets = [i for i in items if len(i.get("summary", "")) < 20][:SUMMARY_FETCH_LIMIT]
+    for i in targets:
+        try:
+            text = page_summary(i["url"])
+        except (urllib.error.URLError, TimeoutError, ValueError) as e:
+            print(f"[概要なし] {i['url']}: {e}", file=sys.stderr)
+            continue
+        if text:
+            i["summary"] = text
+    if targets:
+        print(f"[概要] {len(targets)}件のページを開いて概要を補完", file=sys.stderr)
+
+
 # ---------------------------------------------------------------- 札と読み手
 
 def label(item: dict) -> list[str]:
@@ -264,7 +305,7 @@ def bullet(i: dict, key: str | None) -> list[str]:
     out = [f"- **[{i['title']}]({i['url']})**",
            f"  - {i['date']}・{i['source']} " + " ".join(f"`{l}`" for l in shown)]
     if i["summary"]:
-        out.append(f"  - {i['summary'][:160]}")
+        out.append(f"  - {shorten(i['summary'])}")
     return out
 
 
@@ -363,9 +404,13 @@ def main() -> int:
             print(f"{i['date']}\t{i['source']}\t{''.join(i['audiences']) or '-'}\t{','.join(i['labels'])}\t{i['title']}")
         return 0
 
+    todays = [a for a in articles.values() if a.get("first_seen") == today and not a.get("backfill")]
+    fill_summaries(todays)
+    for a in todays:  # 補った概要で札が増えることがある
+        a["labels"] = label(a)
+        a["audiences"] = audiences(a)
     save(articles)
     write_status(now, counts, errors, len(new_items), len(articles))
-    todays = [a for a in articles.values() if a.get("first_seen") == today and not a.get("backfill")]
     if todays:
         path = write_report(todays, errors, today, len(articles))
         print(f"新着 {len(new_items)}件 → {path.relative_to(ROOT)}", file=sys.stderr)
