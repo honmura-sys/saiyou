@@ -217,9 +217,24 @@ def write_report(new_items: list[dict], errors: list[str], today: str, total: in
 
     text = "\n".join(lines)
     path = REPORT_DIR / f"{today}.md"
+    n = 2
+    while path.exists():  # 同じ日に2回目以降の新着があっても、前の回を消さない
+        path = REPORT_DIR / f"{today}_{n}.md"
+        n += 1
     path.write_text(text, encoding="utf-8")
     (REPORT_DIR / "latest.md").write_text(text, encoding="utf-8")
     return path
+
+
+def write_status(now: datetime, counts: dict[str, int], errors: list[str], new: int, total: int) -> None:
+    """毎回の実行結果を reports/last_run.md に残す（新着の有無に関係なく上書き）。"""
+    REPORT_DIR.mkdir(parents=True, exist_ok=True)
+    lines = [f"# 最終実行: {now.strftime('%Y-%m-%d %H:%M')}（日本時間）", "",
+             f"- 新着 {new}件／蓄積 {total}件", ""]
+    for name in SOURCES:
+        mark = "取得できず" if name in errors else f"{counts.get(name, 0)}件"
+        lines.append(f"- {name}: {mark}")
+    (REPORT_DIR / "last_run.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def main() -> int:
@@ -231,7 +246,7 @@ def main() -> int:
     today = now.strftime("%Y-%m-%d")
     articles = load()
     first_run = not articles
-    new_items, errors = [], []
+    new_items, errors, counts = [], [], {}
 
     for name, collector in SOURCES.items():
         try:
@@ -241,6 +256,9 @@ def main() -> int:
             errors.append(name)
             continue
         print(f"[取得] {name}: {len(got)}件", file=sys.stderr)
+        counts[name] = len(got)
+        if not got:  # 0件はサイトの作りが変わった可能性が高い
+            errors.append(name)
         for item in got:
             item["labels"] = label(item)
             old = articles.get(item["url"])
@@ -268,9 +286,14 @@ def main() -> int:
         report_items = [i for i in new_items if i["labels"] and i["date"] >= since]
     else:
         report_items = new_items
-    path = write_report(report_items, errors, today, len(articles))
-    print(f"新着 {len(new_items)}件 → {path.relative_to(ROOT)}", file=sys.stderr)
-    return 0
+    write_status(now, counts, errors, len(new_items), len(articles))
+    if report_items:
+        path = write_report(report_items, errors, today, len(articles))
+        print(f"新着 {len(new_items)}件 → {path.relative_to(ROOT)}", file=sys.stderr)
+    else:
+        # 新着がない回は latest.md を書き換えない（前回の新着一覧を残す）
+        print("新着 0件（レポートは更新しない）", file=sys.stderr)
+    return 2 if errors else 0
 
 
 if __name__ == "__main__":
