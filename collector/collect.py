@@ -277,8 +277,17 @@ def label(item: dict) -> list[str]:
     return [name for name, words in LABELS.items() if any(w in text for w in words)]
 
 
+# 見出しが中途採用・転職だけの記事は、新卒採用担当（②）には出さない。
+# 新卒・学生・就活なども見出しにあれば「両方を扱う記事」として②に残す。
+MID_CAREER = re.compile(r"中途|転職")
+NEW_GRAD = re.compile(r"新卒|学生|卒|内定|インターン|就活|若手|新入社員")
+
+
 def audiences(item: dict) -> list[str]:
-    return [key for key, a in AUDIENCES.items() if a["needs_any"] & set(item["labels"])]
+    keys = [key for key, a in AUDIENCES.items() if a["needs_any"] & set(item["labels"])]
+    if "②" in keys and MID_CAREER.search(item["title"]) and not NEW_GRAD.search(item["title"]):
+        keys.remove("②")
+    return keys
 
 
 def score(item: dict, key: str) -> int:
