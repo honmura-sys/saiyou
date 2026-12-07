@@ -27,6 +27,7 @@ JST = timezone(timedelta(hours=9))
 ROOT = Path(__file__).resolve().parent.parent
 DATA_FILE = ROOT / "data" / "articles.json"
 REPORT_DIR = ROOT / "reports"
+CLIENTS_FILE = Path(__file__).resolve().parent / "clients.json"
 
 USER_AGENT = "Mozilla/5.0 (compatible; edu-news-collector/1.0)"
 REQUEST_INTERVAL_SEC = 2.0  # 同じサイトに続けてアクセスしないよう間隔を空ける
@@ -51,6 +52,11 @@ LABELS: dict[str, list[str]] = {
     "就職活動": ["就活", "就職", "新卒", "内定", "インターン", "卒業予定", "採用活動", "エントリー", "面接", "高卒"],
     "受けてきた教育": ["探究", "学習指導要領", "指導要領", "カリキュラム", "PBL", "アクティブラーニング", "初年次教育", "入学前教育", "学修成果", "キャリア教育", "職業理解", "実践的な教育", "実践教育", "産学連携", "資格", "リスキリング", "教育改革"],
     "育成・定着": ["育成", "定着", "早期離職", "離職", "内定者", "新入社員", "新人", "若手", "入社後", "入社半年", "研修", "エンゲージメント", "オンボーディング"],
+    # 職種の区分（ホワイトカラー／ブルーカラー）と、AIで仕事が変わる話
+    # 「教育現場」「環境整備」「事務局」に反応しないよう、短すぎる言葉は避けている
+    "ブルーカラー・現場職": ["ブルーカラー", "現場職", "現場で働", "技能職", "技能者", "職人", "製造", "ものづくり", "工場", "建設", "建築", "施工", "整備士", "運輸", "物流", "ドライバー", "運転士", "電気工事", "エッセンシャルワーカー", "介護職", "技術職"],
+    "ホワイトカラー・事務職": ["ホワイトカラー", "事務職", "一般事務", "総合職", "営業職", "企画職", "オフィスワーク", "管理部門", "バックオフィス"],
+    "AIと仕事の変化": ["生成AI", "AI", "ChatGPT", "自動化"],
     # 共通
     "調査データ": ["調査", "アンケート", "白書", "センサス", "動向", "推移", "実態"],
 }
@@ -65,7 +71,7 @@ AUDIENCES: dict[str, dict] = {
     "②": {
         "name": "新卒採用担当向け",
         "point": "高校生・大学生がどう考えているか、どんな教育を受けてきたか、どう育成・定着させるか",
-        "labels": {"学生の意識・価値観": 4, "就職活動": 3, "受けてきた教育": 3, "育成・定着": 2, "高校生の進路": 1, "調査データ": 1},
+        "labels": {"学生の意識・価値観": 4, "就職活動": 3, "受けてきた教育": 3, "育成・定着": 2, "ブルーカラー・現場職": 2, "ホワイトカラー・事務職": 2, "AIと仕事の変化": 1, "高校生の進路": 1, "調査データ": 1},
         "needs_any": {"学生の意識・価値観", "就職活動", "受けてきた教育", "育成・定着"},
     },
 }
@@ -290,6 +296,33 @@ def audiences(item: dict) -> list[str]:
     return keys
 
 
+def load_clients() -> list[dict]:
+    if not CLIENTS_FILE.exists():
+        return []
+    return json.loads(CLIENTS_FILE.read_text(encoding="utf-8")).get("clients", [])
+
+
+def client_hits(item: dict, c: dict) -> list[str]:
+    """このクライアントに出す理由（合った言葉・札）。出さない記事は空のリスト。"""
+    if not set(c.get("base", [])) & set(item["audiences"]):
+        return []
+    if any(w in item["title"] for w in c.get("exclude", [])):
+        return []
+    text = " ".join([item["title"], item["summary"], *item["tags"]])
+    hits = [w for w in c.get("words", []) if w in text] + [l for l in c.get("labels", []) if l in item["labels"]]
+    if not c.get("words") and not c.get("labels"):
+        return ["（条件なし）"]
+    return hits
+
+
+def clients_for(item: dict, clients: list[dict]) -> list[str]:
+    return [c["name"] for c in clients if client_hits(item, c)]
+
+
+def client_score(item: dict, c: dict) -> tuple:
+    return (len(client_hits(item, c)), max([score(item, k) for k in c.get("base", []) if k in AUDIENCES] or [0]), item["date"])
+
+
 def score(item: dict, key: str) -> int:
     weights = AUDIENCES[key]["labels"]
     return sum(weights.get(l, 0) for l in item["labels"])
@@ -337,6 +370,13 @@ def write_report(items: list[dict], errors: list[str], today: str, total: int) -
             lines.append("今回は該当する新着がありませんでした。")
         lines.append("")
 
+    clients = load_clients()
+    if clients:
+        lines += ["## クライアント別", ""]
+        for c in clients:
+            lines += client_section(items, c, "###")
+        write_client_reports(items, clients, today)
+
     others = [i for i in items if not i["audiences"]]
     if others:
         lines += [f"## その他の新着（{len(others)}件）", ""]
@@ -349,6 +389,28 @@ def write_report(items: list[dict], errors: list[str], today: str, total: int) -
     path.write_text(text, encoding="utf-8")
     (REPORT_DIR / "latest.md").write_text(text, encoding="utf-8")
     return path
+
+
+def client_section(items: list[dict], c: dict, h: str) -> list[str]:
+    group = sorted((i for i in items if client_hits(i, c)), key=lambda x: client_score(x, c), reverse=True)
+    lines = [f"{h} {c['name']}（{len(group)}件）", "", f"ペルソナ: {c.get('persona', '')}", ""]
+    for i in group:
+        lines += bullet(i, None)
+        lines.append("  - 合った理由: " + "、".join(client_hits(i, c)))
+    if not group:
+        lines.append("今回は該当する新着がありませんでした。")
+    lines.append("")
+    return lines
+
+
+def write_client_reports(items: list[dict], clients: list[dict], today: str) -> None:
+    """クライアントごとに reports/clients/<id>/ にも単独のファイルを書く（そのまま渡せるように）。"""
+    for c in clients:
+        d = REPORT_DIR / "clients" / c["id"]
+        d.mkdir(parents=True, exist_ok=True)
+        text = "\n".join([f"# {c['name']} 向け 情報収集レポート（{today}）", "", *client_section(items, c, "##")])
+        (d / f"{today}.md").write_text(text, encoding="utf-8")
+        (d / "latest.md").write_text(text, encoding="utf-8")
 
 
 def write_status(now: datetime, counts: dict[str, int], errors: list[str], new: int, total: int) -> None:
@@ -404,9 +466,11 @@ def main() -> int:
         return 1
 
     # 札の決め方を変えたときにも合わせられるよう、毎回すべて付け直す
+    clients = load_clients()
     for a in articles.values():
         a["labels"] = label(a)
         a["audiences"] = audiences(a)
+        a["clients"] = clients_for(a, clients)
 
     if args.dry_run:
         for i in sorted(new_items, key=lambda x: x["date"], reverse=True):
@@ -418,6 +482,7 @@ def main() -> int:
     for a in todays:  # 補った概要で札が増えることがある
         a["labels"] = label(a)
         a["audiences"] = audiences(a)
+        a["clients"] = clients_for(a, clients)
     save(articles)
     write_status(now, counts, errors, len(new_items), len(articles))
     if todays:
