@@ -7,6 +7,8 @@
 使い方:
     python3 collector/collect.py            # 収集して data/ と reports/ を更新
     python3 collector/collect.py --dry-run  # 取得結果を表示するだけ（ファイルは書かない）
+    python3 collector/collect.py --dump-new DIR        # 今日の新着の本文を DIR に書き出す（要約を書くための下読み用。保存はしない）
+    python3 collector/collect.py --apply-digests FILE  # {URL: 要約} のJSONを取り込み、今日のレポートを作り直す
 
 外部ライブラリは使っていない（Python 3.9 以上の標準ライブラリのみ）。
 """
@@ -16,6 +18,8 @@ import argparse
 import html
 import json
 import re
+import shutil
+import subprocess
 import sys
 import time
 import urllib.error
@@ -35,6 +39,8 @@ TIMEOUT_SEC = 30
 BACKFILL_DAYS = 90  # 収集元を初めて読んだ回は、これより古い記事をレポートに出さない
 SUMMARY_FETCH_LIMIT = 60  # 概要を補うために記事ページを開く上限（1回の実行あたり）
 SUMMARY_MAX_CHARS = 150
+DIGEST_FETCH_LIMIT = 40  # 要約用に本文を書き出す上限（1回の実行あたり）
+BODY_MAX_CHARS = 6000
 
 # ---------------------------------------------------------------- 読み手と札
 #
@@ -82,7 +88,7 @@ AUDIENCES: dict[str, dict] = {
 _last_request_at = 0.0
 
 
-def fetch(url: str) -> str:
+def fetch_raw(url: str) -> tuple[bytes, str]:
     global _last_request_at
     wait = REQUEST_INTERVAL_SEC - (time.monotonic() - _last_request_at)
     if wait > 0:
@@ -90,10 +96,14 @@ def fetch(url: str) -> str:
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept-Language": "ja"})
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT_SEC) as res:
-            charset = res.headers.get_content_charset() or "utf-8"
-            return res.read().decode(charset, errors="replace")
+            return res.read(), res.headers.get_content_charset() or "utf-8"
     finally:
         _last_request_at = time.monotonic()
+
+
+def fetch(url: str) -> str:
+    data, charset = fetch_raw(url)
+    return data.decode(charset, errors="replace")
 
 
 def clean(text: str) -> str:
@@ -276,10 +286,74 @@ def fill_summaries(items: list[dict]) -> None:
         print(f"[概要] {len(targets)}件のページを開いて概要を補完", file=sys.stderr)
 
 
+# ---------------------------------------------------------------- 記事の要約
+#
+# 要約は Claude の定期実行が書く。スクリプトは新着の本文を一時フォルダに書き出し（リポジトリには入れない）、
+# Claude がそれを読んで2〜3文の要約を作り、--apply-digests で取り込む。保存するのは要約だけで、本文は保存しない。
+
+PDF_MAX_BYTES = 20_000_000
+
+
+def pdf_to_text(data: bytes) -> str:
+    """pdftotext（poppler-utils と日本語用の poppler-data）があれば文字にする。無ければ空。"""
+    if not shutil.which("pdftotext"):
+        return ""
+    try:
+        res = subprocess.run(["pdftotext", "-raw", "-", "-"], input=data, capture_output=True, timeout=180)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    text = " ".join(res.stdout.decode("utf-8", errors="replace").split())
+    text = re.sub(r"(?<=[^\x00-\x7f]) (?=[^\x00-\x7f])", "", text)  # 誌面PDFの文字間の空白を詰める
+    return text[:BODY_MAX_CHARS * 2]
+
+
+def page_text(url: str) -> tuple[str, str]:
+    """本文の文字と、本文がPDFで置かれている場合はそのPDFのURLを返す。"""
+    src = fetch(url)
+    host = re.match(r"https?://[^/]+", url).group(0)
+    body = re.sub(r"<(script|style|nav|header|footer|aside|form|noscript)\b[^>]*>.*?</\1>", "", src, flags=re.S | re.I)
+    m = re.search(r"<(article|main)\b[^>]*>(.*?)</\1>", body, re.S | re.I)
+    if m:
+        body = m.group(2)
+    parts = [clean(x) for x in re.findall(r"<(?:p|li|h[1-4]|td|th|dd|dt)\b[^>]*>(.*?)</(?:p|li|h[1-4]|td|th|dd|dt)>", body, re.S | re.I)]
+    text = "\n".join(x for x in parts if len(x) >= 8)[:BODY_MAX_CHARS]
+    pdf = ""
+    if len(text) < 800:  # 本文がPDFで置かれているページ（リクルート進学総研の誌面記事など）
+        pdfs = [u for u in re.findall(r'href="([^"]+\.pdf)"', src) if u.startswith(host)]
+        pdf = pdfs[0] if pdfs else ""
+    return text, pdf
+
+
+def dump_new(articles: dict[str, dict], today: str, out: Path) -> int:
+    out.mkdir(parents=True, exist_ok=True)
+    targets = [a for a in articles.values()
+               if a.get("first_seen") == today and not a.get("backfill") and not a.get("digest")][:DIGEST_FETCH_LIMIT]
+    index = []
+    for n, a in enumerate(targets, 1):
+        text, pdf, pdf_file = "", "", ""
+        try:
+            text, pdf = page_text(a["url"])
+            if pdf:
+                data, _ = fetch_raw(pdf)
+                if data[:4] == b"%PDF":
+                    body = pdf_to_text(data)
+                    if len(body) > 300:
+                        text += "\n[PDFの本文（縦書きは行の順が乱れることがある）]\n" + body
+                    elif len(data) <= PDF_MAX_BYTES:  # 文字にできないときは、PDFそのものを読んでもらう
+                        pdf_file = f"{n:02d}.pdf"
+                        (out / pdf_file).write_bytes(data)
+        except (urllib.error.URLError, TimeoutError, ValueError) as e:
+            print(f"[本文なし] {a['url']}: {e}", file=sys.stderr)
+        (out / f"{n:02d}.txt").write_text(f"{a['title']}\n{a['url']}\n\n{text}\n", encoding="utf-8")
+        index.append({"file": f"{n:02d}.txt", "pdf": pdf_file, "url": a["url"], "title": a["title"], "chars": len(text)})
+    (out / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8")
+    return len(index)
+
+
 # ---------------------------------------------------------------- 札と読み手
 
 def label(item: dict) -> list[str]:
-    text = " ".join([item["title"], item["summary"], *item["tags"]])
+    text = " ".join([item["title"], item["summary"], item.get("digest", ""), *item["tags"]])
     return [name for name, words in LABELS.items() if any(w in text for w in words)]
 
 
@@ -308,6 +382,7 @@ def client_hits(item: dict, c: dict) -> list[str]:
         return []
     if any(w in item["title"] for w in c.get("exclude", [])):
         return []
+    # クライアントの言葉は見出し・サイトの概要・タグだけで見る（要約は文が長く、ついでに出た言葉で誤って当たるため）
     text = " ".join([item["title"], item["summary"], *item["tags"]])
     hits = [w for w in c.get("words", []) if w in text] + [l for l in c.get("labels", []) if l in item["labels"]]
     if not c.get("words") and not c.get("labels"):
@@ -346,7 +421,9 @@ def bullet(i: dict, key: str | None) -> list[str]:
     shown = [l for l in i["labels"] if key is None or l in AUDIENCES[key]["labels"]]
     out = [f"- **[{i['title']}]({i['url']})**",
            f"  - {i['date']}・{i['source']} " + " ".join(f"`{l}`" for l in shown)]
-    if i["summary"]:
+    if i.get("digest"):
+        out.append(f"  - 要約: {i['digest']}")
+    elif i["summary"]:
         out.append(f"  - {shorten(i['summary'])}")
     return out
 
@@ -424,13 +501,51 @@ def write_status(now: datetime, counts: dict[str, int], errors: list[str], new: 
     (REPORT_DIR / "last_run.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def failed_sources() -> list[str]:
+    """最後の実行で取れなかった収集元（reports/last_run.md から読む）。"""
+    path = REPORT_DIR / "last_run.md"
+    if not path.exists():
+        return []
+    return re.findall(r"^- (.+?): 取得できず$", path.read_text(encoding="utf-8"), re.M)
+
+
+def apply_digests(articles: dict[str, dict], today: str, file: Path) -> int:
+    digests = json.loads(file.read_text(encoding="utf-8"))
+    n = 0
+    for url, text in digests.items():
+        if url in articles and text.strip():
+            articles[url]["digest"] = " ".join(text.split())
+            n += 1
+    clients = load_clients()
+    for a in articles.values():  # 要約で札が増えることがある
+        a["labels"] = label(a)
+        a["audiences"] = audiences(a)
+        a["clients"] = clients_for(a, clients)
+    save(articles)
+    todays = [a for a in articles.values() if a.get("first_seen") == today and not a.get("backfill")]
+    if todays:
+        write_report(todays, failed_sources(), today, len(articles))
+    return n
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--dry-run", action="store_true", help="ファイルを書かずに結果を表示する")
+    ap.add_argument("--dump-new", metavar="DIR", help="今日の新着の本文を DIR に書き出す（要約の下読み用）")
+    ap.add_argument("--apply-digests", metavar="FILE", help="{URL: 要約} のJSONを取り込み、今日のレポートを作り直す")
+    ap.add_argument("--date", help="対象の日付 YYYY-MM-DD（既定は今日。--dump-new／--apply-digests 用）")
     args = ap.parse_args()
 
     now = datetime.now(JST)
-    today = now.strftime("%Y-%m-%d")
+    today = args.date or now.strftime("%Y-%m-%d")
+    if args.dump_new:
+        n = dump_new(load(), today, Path(args.dump_new))
+        print(f"本文を書き出した記事: {n}件 → {args.dump_new}", file=sys.stderr)
+        return 0
+    if args.apply_digests:
+        n = apply_digests(load(), today, Path(args.apply_digests))
+        print(f"要約を取り込んだ記事: {n}件", file=sys.stderr)
+        return 0
     since = (now - timedelta(days=BACKFILL_DAYS)).strftime("%Y-%m")
     articles = load()
     known_sources = {a["source"] for a in articles.values()}
