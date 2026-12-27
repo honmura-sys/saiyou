@@ -23,6 +23,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -52,7 +53,7 @@ LABELS: dict[str, list[str]] = {
     "専門学校": ["専門学校", "専修学校", "専門課程"],
     "大学・競合の動き": ["大学", "短大", "新設", "改組", "学部", "定員", "志願者", "学生募集DX"],
     "高校生の進路": ["高校生", "高3", "高2", "高1", "進路", "志望校", "進学", "保護者", "高校教員", "進路指導", "10代"],
-    "募集・広報": ["募集", "広報", "オープンキャンパス", "出願", "志願", "入試", "資料請求", "パンフレット", "ダイレクトメール", "SNS", "Instagram", "ブランディング"],
+    "募集・広報": ["学生募集", "生徒募集", "募集広報", "募集活動", "募集戦略", "募集力", "募集停止", "広報", "オープンキャンパス", "出願", "志願", "入試", "資料請求", "パンフレット", "ダイレクトメール", "SNS", "Instagram", "ブランディング"],
     # ② 新卒採用担当
     "学生の意識・価値観": ["価値観", "学生の意識", "高校生の意識", "キャリア意識", "就職意識", "職業観", "仕事観", "Z世代", "若者", "本音", "考え方", "企業選び", "企業選択", "キャリア形成", "キャリア意向", "ライフスタイル"],
     "就職活動": ["就活", "就職", "新卒", "内定", "インターン", "卒業予定", "採用活動", "エントリー", "面接", "高卒"],
@@ -60,7 +61,7 @@ LABELS: dict[str, list[str]] = {
     "育成・定着": ["育成", "定着", "早期離職", "離職", "内定者", "新入社員", "新人", "若手", "入社後", "入社半年", "研修", "エンゲージメント", "オンボーディング"],
     # 職種の区分（ホワイトカラー／ブルーカラー）と、AIで仕事が変わる話
     # 「教育現場」「環境整備」「事務局」に反応しないよう、短すぎる言葉は避けている
-    "ブルーカラー・現場職": ["ブルーカラー", "現場職", "現場で働", "技能職", "技能者", "職人", "製造", "ものづくり", "工場", "建設", "建築", "施工", "整備士", "運輸", "物流", "ドライバー", "運転士", "電気工事", "エッセンシャルワーカー", "介護職", "技術職"],
+    "ブルーカラー・現場職": ["ブルーカラー", "現場職", "現場で働", "技能職", "技能者", "職人", "製造", "ものづくり", "工場", "建設", "建築", "施工", "整備士", "運輸", "物流", "ドライバー", "運転士", "電気工事", "エッセンシャルワーカー", "介護職", "技術職", "技能五輪", "技能検定"],
     "ホワイトカラー・事務職": ["ホワイトカラー", "事務職", "一般事務", "総合職", "営業職", "企画職", "オフィスワーク", "管理部門", "バックオフィス"],
     "AIと仕事の変化": ["生成AI", "AI", "ChatGPT", "自動化"],
     # 共通
@@ -78,7 +79,7 @@ AUDIENCES: dict[str, dict] = {
         "name": "新卒採用担当向け",
         "point": "高校生・大学生がどう考えているか、どんな教育を受けてきたか、どう育成・定着させるか",
         "labels": {"学生の意識・価値観": 4, "就職活動": 3, "受けてきた教育": 3, "育成・定着": 2, "ブルーカラー・現場職": 2, "ホワイトカラー・事務職": 2, "AIと仕事の変化": 1, "高校生の進路": 1, "調査データ": 1},
-        "needs_any": {"学生の意識・価値観", "就職活動", "受けてきた教育", "育成・定着"},
+        "needs_any": {"学生の意識・価値観", "就職活動", "受けてきた教育", "育成・定着", "ブルーカラー・現場職"},
     },
 }
 
@@ -238,12 +239,70 @@ def collect_hrpro() -> list[dict]:
     return items
 
 
+PRTIMES_KEYWORDS = ["高卒採用", "高卒就職", "高校生の就職", "ブルーカラー", "現場職", "エッセンシャルワーカー"]
+# プレスリリースは新商品や人事のお知らせも多いので、調査・データの発表らしい見出しだけ残す
+PRTIMES_SURVEY = re.compile(r"調査|アンケート|実態|意識|レポート|白書|ランキング|[0-9０-９]+(?:\.[0-9]+)?[%％]|割|人に1人|データ|分析")
+
+
+def collect_prtimes() -> list[dict]:
+    """PR TIMES のキーワード別一覧。高卒採用・現場職など、他の収集元で少ない分野の調査発表を拾う。"""
+    pat = re.compile(r'<h3 class="title-item[^"]*">\s*<a href="(/main/html/rd/p/[^"]+)"[^>]*>(.*?)</a>.*?'
+                     r'<time datetime="(\d{4}-\d{2}-\d{2})[^"]*"[^>]*>.*?</time>\s*(?:<a [^>]*>(.*?)</a>)?', re.S)
+    items: dict[str, dict] = {}
+    for kw in PRTIMES_KEYWORDS:
+        src = fetch("https://prtimes.jp/topics/keywords/" + urllib.parse.quote(kw))
+        for m in pat.finditer(src):
+            title = clean(m.group(2))
+            if not PRTIMES_SURVEY.search(title):
+                continue
+            url = "https://prtimes.jp" + m.group(1)
+            item = items.setdefault(url, {
+                "source": "PR TIMES（調査発表）",
+                "url": url,
+                "title": title,
+                "date": m.group(3),
+                "summary": "",
+                "tags": [t for t in [clean(m.group(4) or "")] if t],
+            })
+            if kw not in item["tags"]:
+                item["tags"].append(kw)
+    return list(items.values())
+
+
+# 厚生労働省の新着は審議会の開催案内や採用情報が大半なので、若者の就職・定着や人手不足に関わるものだけ残す
+MHLW_KEEP = re.compile(r"高校|高卒|中学|新規学卒|学卒|新卒|大学等卒業|就職内定|就職状況|離職状況|若者|若年|ユースエール|"
+                       r"一般職業紹介|求人倍率|人材確保|人手不足|技能五輪|技能検定|職業訓練|ものづくり|外国人雇用|賃金構造")
+MHLW_SKIP = re.compile(r"議事録|開催|資料|採用情報|募集情報|議事要旨|会議|部会|委員会|検討会|お知らせ$")
+
+
+def collect_mhlw() -> list[dict]:
+    """厚生労働省の新着情報（RSS）から、新卒・高卒の就職や若手の定着、人手不足に関わる発表だけ拾う。"""
+    src = fetch("https://www.mhlw.go.jp/stf/news.rdf")
+    items = []
+    for block in re.findall(r"<item\b.*?</item>", src, re.S):
+        unwrap = lambda tag: clean(re.sub(r"<!\[CDATA\[|\]\]>", "", (re.search(rf"<{tag}>(.*?)</{tag}>", block, re.S) or [None, ""])[1]))
+        title, link = unwrap("title"), unwrap("link")
+        if not title or not link or not MHLW_KEEP.search(title) or MHLW_SKIP.search(title):
+            continue
+        items.append({
+            "source": "厚生労働省",
+            "url": link,
+            "title": title,
+            "date": first(r"<dc:date>(\d{4}-\d{2}-\d{2})", block),
+            "summary": "",
+            "tags": ["報道発表"],
+        })
+    return items
+
+
 SOURCES = {
     "Between（進研アド）": collect_between,
     "リクルート進学総研": collect_recruit_souken,
     "マイナビ進学総合研究所": collect_mynavi_souken,
     "マイナビキャリアリサーチLab": collect_mynavi_career,
     "HR総研": collect_hrpro,
+    "PR TIMES（調査発表）": collect_prtimes,
+    "厚生労働省": collect_mhlw,
 }
 
 
@@ -258,7 +317,7 @@ def page_summary(url: str) -> str:
         attrs = dict((k.lower(), v) for k, v in re.findall(r'([\w:-]+)\s*=\s*"([^"]*)"', tag))
         key = attrs.get("property") or attrs.get("name") or ""
         text = clean(attrs.get("content", ""))
-        if key.lower() in ("og:description", "description") and len(text) >= 20 and not text.startswith("このページは"):
+        if key.lower() in ("og:description", "description") and len(text) >= 20 and not text.startswith("このページは") and "のプレスリリース（" not in text:
             return shorten(text)
     body = re.sub(r"<(script|style|nav|header|footer)\b[^>]*>.*?</\1>", "", src, flags=re.S | re.I)
     for m in re.finditer(r"<p\b[^>]*>(.*?)</p>", body, re.S):
