@@ -319,10 +319,10 @@ def page_summary(url: str) -> str:
         text = clean(attrs.get("content", ""))
         if key.lower() in ("og:description", "description") and len(text) >= 20 and not text.startswith("このページは") and "のプレスリリース（" not in text:
             return shorten(text)
-    body = re.sub(r"<(script|style|nav|header|footer)\b[^>]*>.*?</\1>", "", src, flags=re.S | re.I)
+    body = re.sub(r"<(script|style|nav|header|footer|noscript)\b[^>]*>.*?</\1>", "", src, flags=re.S | re.I)
     for m in re.finditer(r"<p\b[^>]*>(.*?)</p>", body, re.S):
         text = clean(m.group(1))
-        if len(text) > 40:
+        if len(text) > 40 and "JavaScript" not in text:
             return shorten(text)
     return ""
 
